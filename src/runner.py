@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--n-new", type=int, default=100, choices=[100, 500, 1000])
     ap.add_argument("--batch-size", type=int, default=1, choices=[1, 8])
     ap.add_argument("--precision", default="fp32", choices=["fp16", "fp32"])
+    ap.add_argument("--n-prompts", type=int, default=50)
     args = ap.parse_args()
 
     torch.manual_seed(SEED)
@@ -57,7 +58,7 @@ def main():
 
     tok = AutoTokenizer.from_pretrained("gpt2")
     model = load_model(args.precision)
-    prompts = load_prompts()
+    prompts = load_prompts()[: args.n_prompts]
 
     torch.cuda.synchronize()
     t0 = time.perf_counter()

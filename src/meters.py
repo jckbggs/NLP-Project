@@ -16,9 +16,9 @@ def _sync():
 
 class NvmlCounter:
     """Reference: difference of the NVML total energy counter."""
-    name = "nvml_counter"
 
-    def __init__(self):
+    def __init__(self, name="nvml_counter"):
+        self.name = name
         pynvml.nvmlInit()
         self.h = pynvml.nvmlDeviceGetHandleByIndex(GPU)
 
