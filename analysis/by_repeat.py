@@ -27,14 +27,17 @@ zeus = (ov[ov.arrangement == "counter+zeus"]
 a = df[(df.meter == "nvml_counter") & (df.arrangement == "counter")].copy()
 a["work_ratio"] = a.work_seconds / a.groupby(cfg).work_seconds.transform("median")
 a["energy_ratio"] = a.joules / a.groupby(cfg).joules.transform("median")
-speed = a.groupby("repeat")[["work_ratio", "energy_ratio"]].mean()
+speed = a.groupby("repeat")[["work_ratio", "energy_ratio", "clock_end", "temp_start"]].mean()
 
 rows = []
 for f in files:
     m = json.load(open(f.replace(".csv", "_meta.json")))
     rows.append({"repeat": m["repeat"], "started": m["started"],
+                 "power_limit_w": m["power_limit_w"],
                  "plugged_in": m.get("plugged_in"),
-                 "power_plan": m.get("power_scheme", "").split("(")[-1].rstrip(")")})
+                 "power_plan": m.get("power_scheme", "").split("(")[-1].rstrip(")"),
+                 "idle_w": m.get("idle_w_measured")})
 out = pd.DataFrame(rows).set_index("repeat").join([sampler, cc, zeus, speed])
-pd.set_option("display.width", 200)
+pd.set_option("display.width", 250)
+pd.set_option("display.max_columns", None)
 print(out.round(2))

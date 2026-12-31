@@ -5,12 +5,14 @@ import logging
 import os
 import platform
 import random
+import subprocess
 import sys
 import time
 import warnings
 from importlib.metadata import PackageNotFoundError, version
 from itertools import product
 
+import psutil
 import pynvml
 import torch
 import transformers
@@ -78,6 +80,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, required=True)
     ap.add_argument("--quick", action="store_true", help="100-token configs only")
+    ap.add_argument("--expect-limit-w", type=float, default=120.0)
     args = ap.parse_args()
 
     os.makedirs("results/raw", exist_ok=True)
@@ -108,9 +111,31 @@ def main():
         "nvidia-ml-py": ver("nvidia-ml-py"),
         "started": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
+
+    # Pre-flight checks: stop before a repeat is contaminated by the laptop's state.
+    if abs(meta["power_limit_w"] - args.expect_limit_w) > 1:
+        sys.exit(f"GPU power limit is {meta['power_limit_w']} W, expected "
+                 f"{args.expect_limit_w} W. Fix the laptop power mode "
+                 f"(or pass --expect-limit-w to run on purpose).")
+    c = NvmlCounter()
+    c.start()
+    time.sleep(5)
+    r = c.stop()
+    idle_w = r["joules"] / r["seconds"]
+    if idle_w > IDLE_W + 4:
+        sys.exit(f"GPU idle power is {idle_w:.1f} W (expected about {IDLE_W} W): "
+                 f"something else is using the GPU. Close other programs and retry.")
+    meta["idle_w_measured"] = round(idle_w, 1)
+    battery = psutil.sensors_battery()
+    meta["plugged_in"] = None if battery is None else battery.power_plugged
+    meta["power_scheme"] = subprocess.run(
+        ["powercfg", "/getactivescheme"], capture_output=True, text=True).stdout.strip()
+
     with open(f"results/raw/{tag}_meta.json", "w") as f:
         json.dump(meta, f, indent=2)
 
+    print(f"checks passed: limit {meta['power_limit_w']} W, idle {idle_w:.1f} W, "
+          f"plugged in: {meta['plugged_in']}")
     print("warm-up (2 discarded windows)...")
     for _ in range(2):
         run_all(models["fp16"], prompts, 8, 500)
