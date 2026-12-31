@@ -130,7 +130,8 @@ def main():
     meta["plugged_in"] = None if battery is None else battery.power_plugged
     meta["power_scheme"] = subprocess.run(
         ["powercfg", "/getactivescheme"], capture_output=True, text=True).stdout.strip()
-
+    meta["displays"] = subprocess.run(
+        ["nvidia-smi", "--query-gpu=display_active, display_mode", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
     with open(f"results/raw/{tag}_meta.json", "w") as f:
         json.dump(meta, f, indent=2)
 
